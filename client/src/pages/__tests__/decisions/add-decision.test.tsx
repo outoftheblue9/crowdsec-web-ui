@@ -147,6 +147,32 @@ describe('shared Add Decision modal on Decisions page', () => {
     }));
   });
 
+  test('refuses a duration longer than 10 years before submitting', async () => {
+    vi.mocked(api.addDecision).mockResolvedValue(undefined);
+    const dialog = await openAddDecision('/decisions');
+    const duration = within(dialog).getByRole('textbox', { name: 'Duration' });
+    const submit = within(dialog).getByRole('button', { name: 'Add Decision' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'IP / Range' }), '203.0.113.16');
+
+    for (const invalid of ['99999999999d', '3651d', '87601h', '0h', '4 hours']) {
+      await userEvent.clear(duration);
+      await userEvent.type(duration, invalid);
+      expect(duration).toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).getByText(/up to 3650d \(10 years\)/)).toBeInTheDocument();
+      expect(submit).toBeDisabled();
+    }
+
+    await userEvent.clear(duration);
+    await userEvent.type(duration, '3650d');
+    expect(duration).toHaveAttribute('aria-invalid', 'false');
+    expect(within(dialog).queryByText(/up to 3650d \(10 years\)/)).not.toBeInTheDocument();
+    await userEvent.click(submit);
+    await waitFor(() => expect(api.addDecision).toHaveBeenCalledWith({
+      ip: '203.0.113.16', duration: '3650d', type: 'ban', reason: 'manual', scenario: 'manual/web-ui',
+    }));
+    expect(api.addDecision).toHaveBeenCalledTimes(1);
+  });
+
   test('offers the configured scenarios with the manual scenario selected first', async () => {
     configureInstances(['main'], { main: ['manual/web-ui', 'custom/abuse-report'] });
     vi.mocked(api.addDecision).mockResolvedValue(undefined);

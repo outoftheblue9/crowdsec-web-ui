@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
-import { DEFAULT_MANUAL_DECISION_DURATION, DEFAULT_MANUAL_DECISION_SCENARIO } from '../../../shared/contracts';
+import { DEFAULT_MANUAL_DECISION_DURATION, DEFAULT_MANUAL_DECISION_SCENARIO, MAX_DECISION_DURATION, isValidDecisionDuration } from '../../../shared/contracts';
 import { addDecision, addDecisions, checkAllowlist } from '../lib/api';
 import { decisionDurationPresets, sameDecisionDuration } from '../lib/decisionDuration';
 import { useI18n } from '../lib/i18n';
@@ -139,6 +139,9 @@ export function AddDecisionModal({
     const blockedByAllowlist = bulk
         ? !retrying && bulkSkipped.length > 0 && !bypassAllowlist
         : allowlistMatches.length > 0 && !bypassAllowlist;
+    // An empty duration falls back to the default on the server.
+    const durationInput = (decision.duration ?? '').trim().toLowerCase();
+    const durationInvalid = durationInput !== '' && !isValidDecisionDuration(durationInput);
 
     // Warn before submitting; the server repeats the check and refuses without a bypass.
     useEffect(() => {
@@ -263,6 +266,7 @@ export function AddDecisionModal({
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (durationInvalid) return;
         const payload: AddDecisionRequest = {
             ...decision,
             scenario: selectedScenario,
@@ -381,9 +385,12 @@ export function AddDecisionModal({
                         id="add-decision-duration"
                         type="text"
                         disabled={inProgress}
-                        className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+                        className={`block w-full px-3 py-2 border rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 sm:text-sm ${durationInvalid
+                            ? 'border-red-500 focus:ring-red-500 focus:border-red-500 dark:border-red-500'
+                            : 'border-gray-300 dark:border-gray-600 focus:ring-primary-500 focus:border-primary-500'}`}
                         placeholder={defaultDuration}
                         value={decision.duration}
+                        aria-invalid={durationInvalid}
                         aria-describedby="add-decision-duration-hint"
                         onChange={(event) => updateDecision({ duration: event.target.value })}
                     />
@@ -401,7 +408,11 @@ export function AddDecisionModal({
                             </button>
                         ))}
                     </div>
-                    <p id="add-decision-duration-hint" className="text-xs text-gray-500 mt-1">{t('pages.decisions.durationDefaultHint', { duration: defaultDuration })}</p>
+                    <p id="add-decision-duration-hint" className={`text-xs mt-1 ${durationInvalid ? 'text-red-600 dark:text-red-400' : 'text-gray-500'}`}>
+                        {durationInvalid
+                            ? t('pages.decisions.durationInvalid', { max: MAX_DECISION_DURATION })
+                            : t('pages.decisions.durationDefaultHint', { duration: defaultDuration })}
+                    </p>
                 </div>
                 {scenarioOptions.length > 1 && (
                     <div>
@@ -541,7 +552,7 @@ export function AddDecisionModal({
                     <button type="button" onClick={close} disabled={inProgress} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white dark:bg-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-50">
                         {isFinished ? t('common.close') : t('common.cancel')}
                     </button>
-                    {!isFinished && <button type="submit" disabled={inProgress || blockedByAllowlist} className="px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50">
+                    {!isFinished && <button type="submit" disabled={inProgress || blockedByAllowlist || durationInvalid} className="px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50">
                         {inProgress ? t('pages.decisions.adding') : retrying ? 'Retry failed instances' : bulk ? t('pages.decisions.addDecisionsCount', { count: bulkValues.length }) : t('pages.decisions.addDecision')}
                     </button>}
                 </div>

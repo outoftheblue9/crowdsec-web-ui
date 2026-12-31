@@ -5,7 +5,7 @@ import { isMap, isSeq, parse as parseYaml, parseDocument as parseYamlDocument, s
 import type { RuntimeConfig } from './config';
 import { validateStatisticsSettings, type StatisticsSettings } from '../shared/statistics';
 import { parseDurationMs } from '../shared/duration';
-import { DEFAULT_MANUAL_DECISION_DURATION, isValidDefaultDecisionDuration } from '../shared/contracts';
+import { DEFAULT_MANUAL_DECISION_DURATION, MAX_DECISION_DURATION, isValidDecisionDuration } from '../shared/contracts';
 import {
   TELEGRAM_DEFAULT_EXPIRY_DAYS, TELEGRAM_DEFAULT_SERVER_URL, TELEGRAM_MAX_LOCAL_EXPIRY_DAYS, TELEGRAM_MAX_SSO_EXPIRY_DAYS,
   type TelegramActions, type TelegramConfig,
@@ -457,8 +457,8 @@ function parseManualDecisionDefaultDuration(value: unknown): string | undefined 
   const defaultDuration = record(value, 'crowdsec.manualDecisions').defaultDuration;
   if (defaultDuration === undefined) return undefined;
   const duration = typeof defaultDuration === 'string' ? defaultDuration.trim() : '';
-  if (!isValidDefaultDecisionDuration(duration)) {
-    throw new Error('Configuration error: crowdsec.manualDecisions.defaultDuration must be a positive whole number followed by s, m, h or d, such as 4h.');
+  if (!isValidDecisionDuration(duration)) {
+    throw new Error(`Configuration error: crowdsec.manualDecisions.defaultDuration must be a positive whole number followed by s, m, h or d, up to ${MAX_DECISION_DURATION} (10 years), such as 4h.`);
   }
   return duration;
 }

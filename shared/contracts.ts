@@ -1038,12 +1038,24 @@ export function isValidDecisionScenario(scenario: string): boolean {
   return scenario.length <= 256 && DECISION_SCENARIO_PATTERN.test(scenario);
 }
 
-const DECISION_DURATION_PATTERN = /^(\d{1,6})[smhd]$/;
+const DECISION_DURATION_PATTERN = /^(\d+)([smhd])$/;
+const DECISION_DURATION_UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3_600, d: 86_400 };
 
-/** Whether a default decision duration is a whole, positive number of seconds, minutes, hours or days, such as 4h. */
-export function isValidDefaultDecisionDuration(duration: string): boolean {
+/**
+ * The longest manual decision, 10 years. CrowdSec holds durations as Go's time.Duration, which
+ * cannot hold much past 292 years: a longer duration wraps to a negative one, and the decision
+ * then expires the moment it is created.
+ */
+export const MAX_DECISION_DURATION = '3650d';
+const MAX_DECISION_DURATION_SECONDS = 3_650 * DECISION_DURATION_UNIT_SECONDS.d;
+
+/** Whether a decision duration is a whole number of seconds, minutes, hours or days above 0 and at most 10 years, such as 4h. */
+export function isValidDecisionDuration(duration: string): boolean {
   const match = DECISION_DURATION_PATTERN.exec(duration);
-  return match !== null && Number.parseInt(match[1], 10) > 0;
+  if (!match) return false;
+  // Number() of an absurdly long digit string is Infinity, which the cap rejects too.
+  const seconds = Number(match[1]) * DECISION_DURATION_UNIT_SECONDS[match[2]];
+  return seconds > 0 && seconds <= MAX_DECISION_DURATION_SECONDS;
 }
 
 export interface AddDecisionRequest {

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { isValidDecisionScenario, isValidDefaultDecisionDuration } from '../../shared/contracts';
+import { isValidDecisionScenario, isValidDecisionDuration } from '../../shared/contracts';
 import type { CrowdsecDatabase } from '../database';
 
 const METRICS_SIDEBAR_VISIBLE_META_KEY = 'metrics_sidebar_visible';
@@ -90,7 +90,7 @@ export function saveManualDecisionScenarios(database: CrowdsecDatabase, scenario
 export function loadManualDecisionDefaultDuration(database: CrowdsecDatabase): string | undefined {
   try {
     const value = database.getMeta(MANUAL_DECISION_DEFAULT_DURATION_META_KEY)?.value;
-    return value && isValidDefaultDecisionDuration(value) ? value : undefined;
+    return value && isValidDecisionDuration(value) ? value : undefined;
   } catch (error) {
     console.error('Error loading manual decision default duration from database:', error);
     return undefined;

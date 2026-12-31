@@ -58,7 +58,7 @@ describe('Settings manual decision scenarios', () => {
     const save = screen.getByRole('button', { name: 'Save' });
     expect(input).toHaveAttribute('aria-invalid', 'false');
 
-    for (const invalid of ['0h', '4 hours', '']) {
+    for (const invalid of ['0h', '4 hours', '3651d', '99999999999d', '']) {
       await user.clear(input);
       if (invalid) await user.type(input, invalid);
       expect(input).toHaveAttribute('aria-invalid', 'true');

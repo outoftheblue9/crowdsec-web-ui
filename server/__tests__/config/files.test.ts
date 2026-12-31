@@ -644,9 +644,9 @@ crowdsec:
       log.mockRestore();
     }
 
-    for (const invalid of ['0h', '4', '4 hours', '1w', '[4h]']) {
+    for (const invalid of ['0h', '4', '4 hours', '1w', '[4h]', '3651d', '999999d']) {
       expect(() => createRuntimeConfig({ CONFIG_FILE: configFor(invalid) }))
-        .toThrow(/crowdsec\.manualDecisions\.defaultDuration must be a positive whole number followed by s, m, h or d/i);
+        .toThrow(/crowdsec\.manualDecisions\.defaultDuration must be a positive whole number followed by s, m, h or d, up to 3650d/i);
     }
 
     // Instances only override the scenario list.

@@ -32,7 +32,7 @@ import type {
   UpsertNotificationChannelRequest,
   UpsertNotificationRuleRequest,
 } from '../../shared/contracts';
-import { BULK_ADD_DECISIONS_MAX, DEFAULT_MANUAL_DECISION_SCENARIO, MANUAL_DECISION_LOOKUP_MAX, isValidDecisionScenario, isValidDefaultDecisionDuration } from '../../shared/contracts';
+import { BULK_ADD_DECISIONS_MAX, DEFAULT_MANUAL_DECISION_SCENARIO, MANUAL_DECISION_LOOKUP_MAX, MAX_DECISION_DURATION, isValidDecisionScenario, isValidDecisionDuration } from '../../shared/contracts';
 import type { AuditOutcome } from '../audit-log';
 import { resolveManagedSettingSource, type RuntimeConfig } from '../config';
 import type { CrowdsecDatabase } from '../database';
@@ -1166,8 +1166,8 @@ app.put(`${config.basePath}/api/config/manual-decision-default-duration`, ensure
   try {
     const body = await context.req.json<UpdateManualDecisionDefaultDurationRequest>();
     const duration = typeof body?.duration === 'string' ? body.duration.trim().toLowerCase() : '';
-    if (!isValidDefaultDecisionDuration(duration)) {
-      return context.json({ error: 'Invalid duration. Use a positive whole number followed by s, m, h or d, e.g. "4h", "30m", "7d"' }, 400);
+    if (!isValidDecisionDuration(duration)) {
+      return context.json({ error: `Invalid duration. Use a positive whole number followed by s, m, h or d, up to ${MAX_DECISION_DURATION} (10 years), e.g. "4h", "30m", "7d"` }, 400);
     }
 
     await writeState(() => saveManualDecisionDefaultDuration(database, duration));
@@ -1887,7 +1887,9 @@ app.get(`${config.basePath}/api/dashboard/stats`, ensureAuth, ensurePublishedRev
 
 /** Validates the settings shared by single and bulk decision adds. */
 function parseDecisionSettings(body: Omit<AddDecisionRequest, 'ip'>): { error: string } | { duration: string; reason: string; type: string; scenario: string } {
-  const duration = body.duration || state.manualDecisionDefaultDuration;
+  // CrowdSec only accepts lowercase units, so 4H is sent as 4h.
+  const duration = (typeof body.duration === 'string' ? body.duration.trim().toLowerCase() : body.duration)
+    || state.manualDecisionDefaultDuration;
   const reason = body.reason || 'manual';
   const type = body.type || 'ban';
   const scenario = typeof body.scenario === 'string' && body.scenario.trim()
@@ -1895,7 +1897,9 @@ function parseDecisionSettings(body: Omit<AddDecisionRequest, 'ip'>): { error: s
     : DEFAULT_MANUAL_DECISION_SCENARIO;
   const validTypes = ['ban', 'captcha'];
   if (!validTypes.includes(type)) return { error: `Invalid type. Must be one of: ${validTypes.join(', ')}` };
-  if (!/^\d+[smhd]$/.test(duration)) return { error: 'Invalid duration format. Use e.g. "4h", "30m", "1d"' };
+  if (typeof duration !== 'string' || !isValidDecisionDuration(duration)) {
+    return { error: `Invalid duration. Use a positive whole number followed by s, m, h or d, up to ${MAX_DECISION_DURATION} (10 years), e.g. "4h", "30m", "1d"` };
+  }
   if ((body.scenario != null && typeof body.scenario !== 'string') || !isValidDecisionScenario(scenario)) {
     return { error: `Invalid scenario format. Use e.g. "${DEFAULT_MANUAL_DECISION_SCENARIO}"` };
   }

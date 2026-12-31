@@ -14,7 +14,7 @@ import { TabPanel, Tabs, type TabItem } from "../components/ui/Tabs";
 import { useRefresh } from "../contexts/useRefresh";
 import { useOptionalToast } from "../contexts/useToast";
 import { fetchConfig, updateAllowlistsSidebarPreference, updateStatisticsSidebarPreference, updateLanguagePreference, updateThemePreference, updateManualDecisionDefaultDuration, updateManualDecisionScenarios, updateManualRefreshSetting, updateIpInspectorSetting, updateMetricsSidebarPreference } from "../lib/api";
-import { DEFAULT_MANUAL_DECISION_DURATION, DEFAULT_MANUAL_DECISION_SCENARIO, isValidDecisionScenario, isValidDefaultDecisionDuration, type ManagedSettingSource } from "../../../shared/contracts";
+import { DEFAULT_MANUAL_DECISION_DURATION, DEFAULT_MANUAL_DECISION_SCENARIO, MAX_DECISION_DURATION, isValidDecisionScenario, isValidDecisionDuration, type ManagedSettingSource } from "../../../shared/contracts";
 import { apiUrl, withBasePath } from "../lib/basePath";
 import { sessionFetch } from "../lib/sessionFetch";
 import { ThemeContext, type ThemeMode } from "../lib/theme";
@@ -365,7 +365,7 @@ export function Settings() {
         || customScenarios.some((scenario, index) => scenario !== savedCustomScenarios[index]);
     const savedDefaultDecisionDuration = config?.manual_decision_default_duration ?? DEFAULT_MANUAL_DECISION_DURATION;
     const normalizedDefaultDecisionDuration = defaultDecisionDuration.trim().toLowerCase();
-    const defaultDecisionDurationValid = isValidDefaultDecisionDuration(normalizedDefaultDecisionDuration);
+    const defaultDecisionDurationValid = isValidDecisionDuration(normalizedDefaultDecisionDuration);
     const hasDefaultDecisionDurationChange = !defaultDecisionDurationSource
         && normalizedDefaultDecisionDuration !== savedDefaultDecisionDuration;
     // An invalid duration blocks saving here, so it never shows up only as an error after Save.
@@ -1334,9 +1334,9 @@ export function Settings() {
                                         id="settings-manual-decision-default-duration-help"
                                         className={`text-xs ${defaultDecisionDurationBlocksSave ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-gray-400"}`}
                                     >
-                                        {t(defaultDecisionDurationBlocksSave
-                                            ? "pages.settings.manualDecisionDefaultDurationInvalid"
-                                            : "pages.settings.manualDecisionDefaultDurationHelp")}
+                                        {defaultDecisionDurationBlocksSave
+                                            ? t("pages.settings.manualDecisionDefaultDurationInvalid", { max: MAX_DECISION_DURATION })
+                                            : t("pages.settings.manualDecisionDefaultDurationHelp")}
                                     </p>
                                 </div>
                                 <GroupListEditor

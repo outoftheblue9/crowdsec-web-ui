@@ -891,9 +891,10 @@ describe('createApp API responses', () => {
       expect(initial.manual_decision_default_duration).toBe('4h');
       expect(initial.managed_settings?.manual_decision_default_duration).toBeUndefined();
 
-      for (const body of [{}, { duration: 24 }, { duration: '' }, { duration: '0h' }, { duration: '1w' }, { duration: '4 hours' }]) {
+      for (const body of [{}, { duration: 24 }, { duration: '' }, { duration: '0h' }, { duration: '1w' }, { duration: '4 hours' }, { duration: '3651d' }, { duration: '999999d' }]) {
         expect((await putDuration(body)).status).toBe(400);
       }
+      expect((await putDuration({ duration: '3650d' })).status).toBe(200);
 
       const update = await putDuration({ duration: ' 7D ' });
       expect(update.status).toBe(200);
@@ -904,6 +905,17 @@ describe('createApp API responses', () => {
       expect((await postDecision({ ip: '5.6.7.8' })).status).toBe(200);
       expect((await postDecision({ ip: '5.6.7.9', duration: '1h' })).status).toBe(200);
       expect(postedDurations()).toEqual(['7d', '1h']);
+
+      // Longer than 10 years could overflow CrowdSec's duration and expire the ban at once.
+      for (const duration of ['3651d', '87601h', '99999999999d', '0h', 24]) {
+        const response = await postDecision({ ip: '5.6.7.10', duration });
+        expect(response.status).toBe(400);
+        expect(((await response.json()) as { error: string }).error).toMatch(/up to 3650d \(10 years\)/);
+      }
+      expect((await postDecision({ ip: '5.6.7.11', duration: '3650d' })).status).toBe(200);
+      expect((await postDecision({ ip: '5.6.7.12', duration: '87600h' })).status).toBe(200);
+      expect((await postDecision({ ip: '5.6.7.13', duration: ' 4H ' })).status).toBe(200);
+      expect(postedDurations()).toEqual(['7d', '1h', '3650d', '87600h', '4h']);
     } finally {
       controller.stopBackgroundTasks();
       database.close();
